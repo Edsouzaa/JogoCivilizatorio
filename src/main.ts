@@ -293,7 +293,7 @@ function hexLayer(): ((i: number) => readonly number[] | null) | undefined {
     const need = 1 / 200, ref = eco.countries[(active || 1) - 1];
     return (i) => {
       if (!isLand(world.terrain[i])) return null;
-      const own = world.owner[i], s = subsistAt(world, eco, i, own ? eco.countries[own - 1] : ref, need, own ? jobsAt(eco, i) : 0, BUILDINGS);
+      const own = world.owner[i], s = subsistAt(world, eco, i, own ? eco.countries[own - 1] : ref, need, own ? jobsAt(world, eco, i) : 0, BUILDINGS);
       if (!own) { const v = Math.min(1, s.capacity / SUBSIST.capacity); return [60 + 40 * v, 70 + 110 * v, 60 + 30 * v]; }
       const p = s.pressure;
       return p < 0.5 ? [70, 170, 80] : p < 0.8 ? [170, 190, 70] : p < 1 ? [220, 170, 50] : p < 1.2 ? [220, 110, 50] : [180, 50, 45];
@@ -2010,7 +2010,7 @@ function hexHtml() {
     if (k >= 0) { const ck = eco.cities[k], goal = (ck.popMark ?? ck.market.pop) * (1 + RULES.cityGrowthPct); h += `<br><small><i class=i-city></i> ${ck.name} ganha +1 hex com +${Math.round(RULES.cityGrowthPct * 100)}% de gente desde o último (${fmt(ck.market.pop)} de ${fmt(goal)}) ou com pontos administrativos sobrando.</small>`; }
   }
   if (world.owner[i] && isLand(world.terrain[i])) { // subsistência do hex (subsistence.ts)
-    const c = eco.countries[world.owner[i] - 1], s = subsistAt(world, eco, i, c, 1 / 200, jobsAt(eco, i), BUILDINGS);
+    const c = eco.countries[world.owner[i] - 1], s = subsistAt(world, eco, i, c, 1 / 200, jobsAt(world, eco, i), BUILDINGS);
     h += `<br><small><b>${s.kind}</b> · sustenta ${fmt(s.capacity)} · vivem da terra ${fmt(s.dependants)} · pressão <b class="${s.pressure > 1 ? "up" : s.pressure < 0.8 ? "down" : ""}">${pct(s.pressure)}</b>` +
       ` · produz ${s.gross.toFixed(1)}/sem (come em casa ${s.self.toFixed(1)}, sobra ${s.surplus.toFixed(1)}${s.deficit > 0.05 ? `, falta ${s.deficit.toFixed(1)}` : ""}) · terra ocupada ${pct(s.land)}</small>`;
   }

@@ -8,7 +8,11 @@ import { tv, tvMul, tvCut } from "./techvars.ts";
 const LIVESTOCK = new Set(["Pasto", "Estábulo"]);
 const RAW = new Set<string>(RESOURCES); // matéria-prima: recurso natural (o resto é manufaturado)
 /** Vagas das construções do hex: quem trabalha nelas não vive da terra. */
-export function jobsAt(e: Economy, i: number) { let j = 0; if (e.producers.has(i)) for (let b = 0; b < BUILDINGS.length; b++) if (e.levels[b][i]) j += e.levels[b][i] * BUILDINGS[b].workers; return j; }
+export function jobsAt(w: World, e: Economy, i: number) {
+  let j = 0; if (e.producers.has(i)) for (let b = 0; b < BUILDINGS.length; b++) if (e.levels[b][i]) j += e.levels[b][i] * BUILDINGS[b].workers;
+  const c = w.owner[i] ? e.countries[w.owner[i] - 1] : undefined; // vaga sem gente não tira ninguém da roça
+  return Math.min(j, w.pop[i] * RULES.hexLaborShare * (c ? tvMul(c.research, "productionCapacity") : 1));
+}
 /** Difusão (mensal): tecnologias que vizinhos e parceiros já conhecem ganham progresso parcial — nunca a tecnologia inteira. */
 export const DIFFUSE = { rate: 0.01, maxKnowers: 3, cap: 0.4 }; // por vizinho que conhece, × custo, por mês; teto = cap (+ technologySpread) do custo
 function diffuse(e: Economy, ci: number) {
@@ -208,7 +212,7 @@ export function growPopulation(w: World, e: Economy) {
     if (!isLand(w.terrain[i])) continue;
     let r = k ? rate[k - 1] : 0;
     if (!k) { // sem cidade: só a comida da própria terra (subsistência) conta
-      const c = e.countries[w.owner[i] - 1], sub = subsistAt(w, e, i, c, POP_DEMAND[FOOD[0]], jobsAt(e, i), BUILDINGS);
+      const c = e.countries[w.owner[i] - 1], sub = subsistAt(w, e, i, c, POP_DEMAND[FOOD[0]], jobsAt(w, e, i), BUILDINGS);
       const ratio = w.pop[i] > 0 ? sub.gross / (w.pop[i] * POP_DEMAND[FOOD[0]] * 3) : 1; // comida da terra ÷ o que a gente come (pressão alta: cai)
       r = (Math.max(0, Math.min(1, (ratio - GROWTH.foodMin) / (GROWTH.foodFull - GROWTH.foodMin))) * GROWTH.yearly * (1 + techSum(c.research, "growth") + lawFx(c.politics, "growth", c.control))) / 13;
     }
@@ -909,11 +913,11 @@ export function tick(w: World, e: Economy) {
       if (!isLand(w.terrain[i])) continue;
       const c = e.countries[w.owner[i] - 1];
       c.pop += w.pop[i]; ctrlCountry[w.owner[i] - 1] += w.pop[i] * e.control[i];
-      if (w.pop[i] > 0) addSub(c.sub!, subsistAt(w, e, i, c, POP_DEMAND[FOOD[0]], jobsAt(e, i), BUILDINGS, econ(c, "foodLoss") / 4));
+      if (w.pop[i] > 0) addSub(c.sub!, subsistAt(w, e, i, c, POP_DEMAND[FOOD[0]], jobsAt(w, e, i), BUILDINGS, econ(c, "foodLoss") / 4));
       continue;
     }
     const city = e.cities[k - 1], c = e.countries[w.owner[i] - 1];
-    const sub = subsistAt(w, e, i, c, POP_DEMAND[FOOD[0]], jobsAt(e, i), BUILDINGS, econ(c, "foodLoss") / 4);
+    const sub = subsistAt(w, e, i, c, POP_DEMAND[FOOD[0]], jobsAt(w, e, i), BUILDINGS, econ(c, "foodLoss") / 4);
     if (!e.urban[i] && w.pop[i] > 1) { // cidades atraem a população em volta, enquanto houver lugar; terra apertada empurra mais gente
       const to = city.urban[(e.week + i) % city.urban.length];
       const moved = Math.min(w.pop[i] * RULES.migrationWeek * tvMul(c.research, "socialMobility") * (1 + 2 * Math.max(0, sub.pressure - 1)), Math.max(0, popCap(w, e, to) - w.pop[to]));

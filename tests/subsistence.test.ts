@@ -36,7 +36,7 @@ assert.ok(s.self > 0 && s.self <= s.dependants * need * 3 + 1e-9 && Math.abs(s.s
 // construções ocupam terra (fazenda mais que oficina) e empregam gente; a roça de casa nunca some
 const farm = BUILDINGS.findIndex((b) => b.name === "Fazenda");
 e.levels[farm][plain] = 3; e.producers.add(plain);
-const withFarm = at(plain, jobsAt(e, plain));
+const withFarm = at(plain, jobsAt(w, e, plain));
 assert.ok(withFarm.capacity < cap && withFarm.land > 0.25, "fazenda ocupa terra");
 assert.ok(withFarm.dependants < s.dependants && withFarm.dependants >= w.pop[plain] * SUBSIST.plots - 1e-9, "emprego tira gente da terra, mas não toda");
 e.levels[farm][plain] = 50;

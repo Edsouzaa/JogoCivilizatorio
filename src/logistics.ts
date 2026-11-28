@@ -23,6 +23,7 @@ export const LOGI = {
   capPerCitySize: 60,      // soldados que o país consegue abastecer por semana por tamanho de cidade (× 1 + era/3)
   rangeLoss: 0.6,          // no limite do alcance chega só 40%
   railBonus: 0.2,          // Ferrovias: entrega +20%
+  homeFood: 0.8,          // guarnição parada em território próprio, fora de combate: comida da terra (como o povo)
   forage: 0.25,            // parte da comida que o exército tira da terra onde está (se houver gente)
   forageDeath: 0.0005,     // fração da gente do hex que some por semana por exército forrageando (saque tem custo)
   levels: [[1, "completo"], [0.75, "adequado"], [0.5, "insuficiente"], [0.25, "crítico"], [0.01, "quase sem suprimentos"], [0, "isolado"]] as [number, string][],
@@ -82,8 +83,9 @@ export function stepSupply(w: World, e: Economy, depotDist: (d: Division) => num
       const reserve = LOGI.reserveWeeks + c.research.era / 2, s = (d.stock ??= { food: reserve / 2, ammo: reserve / 2, fuel: reserve / 2 });
       const got = (gi: number) => eff * share * fill(gi);
       // forragem: comida da terra onde está (limitada e com custo para a gente local)
-      const local = w.pop[d.hex] > 50 ? LOGI.forage : 0;
-      if (local) w.pop[d.hex] *= 1 - LOGI.forageDeath;
+      const home = w.owner[d.hex] === d.country && !fighting.has(d) && d.target === null; // quartel: a tropa come como o povo
+      const local = home ? LOGI.homeFood : w.pop[d.hex] > 50 ? LOGI.forage : 0;
+      if (local && !home) w.pop[d.hex] *= 1 - LOGI.forageDeath;
       const food = Math.min(LOGI.refill, got(GOODS.indexOf("Grãos")) + local);
       const ammo = needAmmo(e, d) ? got(GOODS.indexOf("Pólvora")) : 1, fuel = needFuel(d) ? got(GOODS.indexOf("Combustível")) : 1;
       // estoque em semanas: entra o que chegou, sai uma semana de consumo

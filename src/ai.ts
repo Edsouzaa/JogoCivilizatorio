@@ -99,6 +99,7 @@ function expand(w: World, e: Economy, country: number, era: number) {
   if (cities + settlersOf(e, country) < AI.maxCitiesBase + 2 * era && c.treasury > RULES.settlerCost * AI.reserve) trainSettlers(w, e, country);
 }
 
+const FOOD_GOODS = new Set(["Grãos", "Frutas e vegetais", "Carne e caça", "Produtos alimentícios"]);
 /** Constrói onde o produto está mais caro no mercado local (preço alto = falta). Uma obra por mês. */
 /** Melhor obra do país agora: onde o produto está mais caro por dinheiro gasto. [hex, construção] ou null. */
 function bestInvestment(w: World, e: Economy, country: number, priv = false): [number, number] | null {
@@ -120,6 +121,7 @@ function bestInvestment(w: World, e: Economy, country: number, priv = false): [n
       // indústria só onde os insumos existem no mercado da cidade (oferta da semana cobre metade do que o novo nível pede)
       if (def.industry && !def.industry.inputs.every(([gi, q]) => city.market.supply[gi] - city.market.used[gi] >= q * 0.5)) continue;
       const out = def.industry ? def.industry.outputs[0][0] : outputOf(w, b, i);
+      if (e.famine?.[e.market[i] - 1] && !FOOD_GOODS.has(GOODS[out])) continue; // cidade com fome: primeiro comida (mina tira gente da roça)
       const workersOk = w.pop[i] * RULES.hexLaborShare >= def.workers * (e.levels[b][i] + 1) * 0.5;
       if (policy === "orientado" && city.market.price[out] < AI.guidedPrice) continue; // lei: só onde falta mercadoria
       const margin = rev[b] > 0 ? Math.max(-0.9, prof[b] / rev[b]) : 0;

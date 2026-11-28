@@ -208,7 +208,7 @@ console.log("front ok");
   stepWar(w9, e9);
   assert.equal(d.supplied, true);
   const far = [...Array(200 * 100).keys()].find((i) => isLand(w9.terrain[i]) && !w9.owner[i] && depotDistance(w9, e9, { ...d, hex: i }) > supplyRange(e9, 1))!;
-  d.hex = far; d.target = null; const s0 = d.strength;
+  d.hex = far; d.target = null; d.stock = { food: 0, ammo: 0, fuel: 0 }; const s0 = d.strength; // sem estoque: depende da linha de suprimento
   stepWar(w9, e9);
   assert.equal(d.supplied, false);
   assert.ok(d.strength < s0 && d.org < 1);

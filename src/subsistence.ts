@@ -9,7 +9,7 @@ import type { Economy, Country } from "./economy.ts";
 
 export const SUBSIST = {
   capacity: 450,        // pessoas por hex com terra fértil 1 (antes de água, clima e tecnologia)
-  yieldBase: 0.4, yieldFert: 0.6, // comida por pessoa, em fração do que ela come: base + fertilidade do tipo
+  yieldBase: 0.95, yieldFert: 0.25, // comida por pessoa abaixo da capacidade: quem vive da terra se sustenta; a fertilidade pesa mais na capacidade (quantos cabem)
   techMax: 0.5,         // tecnologia aumenta a subsistência até +50% (nunca vira agricultura comercial)
   soft: 0.8,            // pressão a partir da qual a produção por pessoa começa a cair
   sell: 0.8,            // fração do excedente que chega ao mercado (o resto se perde, é trocado ou guardado em casa)
@@ -93,7 +93,8 @@ export function subsistAt(w: World, e: Economy, i: number, c: Country, need: num
   const pressure = capacity > 0 ? dependants / capacity : dependants > 0 ? 9 : 0;
   // curva suave: até 80% da capacidade cada um produz cheio; acima, cada pessoa a mais rende menos (teto 120%)
   const s = SUBSIST.soft * capacity, worked = dependants <= s ? dependants : s + 0.4 * capacity * (1 - Math.exp(-(dependants - s) / (0.4 * capacity || 1)));
-  const wx = SUBSIST.weather[weatherAt(w, i, e.week)] ?? 1, store = Math.min(SUBSIST.storageMax, SUBSIST.storagePerEra * c.research.era);
+  // no polar a neve é o ano todo: já está na capacidade (SUBSIST.polar), não corta de novo
+  const wxName = weatherAt(w, i, e.week), wx = wxName === "neve" && w.climate[i] === C.POLAR ? 1 : SUBSIST.weather[wxName] ?? 1, store = Math.min(SUBSIST.storageMax, SUBSIST.storagePerEra * c.research.era);
   const gross = worked * need * (SUBSIST.yieldBase + SUBSIST.yieldFert * fert) * tech * (1 - (1 - wx) * (1 - store)) * (1 - loss) * 3; // 3 bens de comida; loss: perda da era (armazenamento)
   const perGood = fx.mix.map((m) => (gross * m) / 3) as [number, number, number];
   let self = 0, surplus = 0;

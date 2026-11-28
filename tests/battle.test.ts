@@ -75,6 +75,7 @@ assert.notEqual(long.b?.state, "combate");
 const c = e.countries[0]; c.research.known.add("Pólvora");
 const near = army(1, e.cities[0].hex), far = army(1, e.cities[0].hex);
 assert.equal(demandOf(e, near).length, 2, "comida e pólvora");
+far.target = near.hex; // em marcha: não é guarnição (guarnição em casa come da terra)
 e.divisions.push(near, far);
 tick(w, e); // mercado da capital com comida
 for (let k = 0; k < 10; k++) stepSupply(w, e, (d) => (d === far ? 999 : 0), () => 6, new Set());

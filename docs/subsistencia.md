@@ -17,9 +17,9 @@ Cada hex com gente produzia comida = população × consumo × fertilidade × 0,
   - Agricultura alagada: rio em selva ou planície tropical (grãos).
   - Sem a tecnologia Agricultura, roça vira coleta; sem Domesticação, pasto vira caça.
 - **Capacidade** (pessoas que a terra sustenta): 450 × fertilidade do tipo × rio (1,25) ou litoral (1,1) × clima (árido sem rio 0,8, polar 0,6) × tecnologia (até +50%) × terra livre.
-- **Quem vive da terra**: a gente do hex menos as vagas das construções, com piso de 30% (a roça de casa). Em centro urbano, só uma parte (60% na era tribal, −5% por era, mínimo 10%).
+- **Quem vive da terra**: a gente do hex menos as vagas **ocupadas** das construções (no máximo a parte da gente que trabalha: vaga vazia não tira ninguém da roça), com piso de 30% (a roça de casa). Em centro urbano, só uma parte (60% na era tribal, −5% por era, mínimo 10%).
 - **Pressão** = quem vive da terra ÷ capacidade. Até 80% cada pessoa rende cheio; acima, cada pessoa a mais rende menos (curva suave, teto em 120% da capacidade). Pressão alta empurra mais gente do campo para a cidade e trava o crescimento dos hexes sem cidade.
-- **Produção por pessoa**: (0,4 + 0,6 × fertilidade do tipo) do que ela come, × tempo da semana (calor/seca 0,8, lama/enchente 0,85, chuva 0,95, neve 0,5; celeiros da era evitam até metade da perda) × perda de armazenamento da era.
+- **Produção por pessoa**: (0,95 + 0,25 × fertilidade do tipo) — abaixo da capacidade quem vive da terra se sustenta; a fertilidade pesa sobretudo na capacidade do que ela come, × tempo da semana (calor/seca 0,8, lama/enchente 0,85, chuva 0,95, neve 0,5 (no clima polar a neve não corta de novo: já está na capacidade); celeiros da era evitam até metade da perda) × perda de armazenamento da era.
 - **Autoconsumo e excedente**: a família come primeiro (até o que precisa de cada bem); 80% do excedente chega ao mercado. O autoconsumo fica na oferta da cidade, mas fora do PIB; o excedente vendido entra no PIB.
 - **Construções ocupam terra**: extratora 10% por nível, indústria 4%, outras 2%, centro urbano 40%; no máximo 85%. A subsistência nunca some de todo.
 - **Renda e imposto**: quem vive da terra recebe o autoconsumo (em espécie, isento) e o excedente vendido (tributável).
