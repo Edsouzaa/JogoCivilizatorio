@@ -266,9 +266,10 @@ export const RULES = {
   portTradeBonus: 1.5,      // cidade em rio navegável exporta esta vezes mais
   taxBaseEfficiency: 0.5,   // arrecadação = imposto × (isto + legitimidade): legitimidade 0,5 arrecada 100%
   migrationWeek: 0.0005,    // fração da população rural que vai para a cidade do mercado por semana
-  cityGrowthPct: 0.25,      // a cidade ganha +1 hex a cada 25% de crescimento da população dela (growCities)
-  cityAdminShare: 0.95,     // ...ou quando os pontos administrativos chegam a 95% do teto (excesso)...
-  cityAdminCost: 10,        // ...gastando isto × tamanho em pontos
+  cityGrowthPct: 0.1,       // a cidade ganha +1 hex de território a cada 10% de gente a mais (growCities; tecnologia cityGrowth reduz)
+  cityRadius: 5,            // território e centros urbanos da cidade: até 5 hexes do centro
+  urbanCost: 40,            // centro urbano novo (ação do jogador): isto × tamanho da cidade em dinheiro
+  aiUrbanPop: 700, aiUrbanReserve: 3, // IA: um centro a cada 700 pessoas da cidade, com 3× o preço em caixa
   cityGrowthPop: 300,       // a IA estima a cidade cheia por isto × tamanho (painel)
   cityReachBase: 4,         // alcance do mercado da cidade em hexes (+1 a cada 3 de tamanho); além é só território do país
   oceanTradeNoNav: 0.2,     // comércio exterior além-mar sem Navegação: só isto passa (oceano profundo)
@@ -583,38 +584,71 @@ export function buildRoad(e: Economy, k: number): string | null {
 /** Alcance da cidade (hexes de caminho dentro do país): até aqui o campo compra e vende no mercado dela. */
 export const cityReach = (size: number) => RULES.cityReachBase + Math.floor(size / 3);
 
+/** Gente a mais (fração) para a cidade ganhar +1 hex de território: menos com tecnologia (cityGrowth) e incentivo urbano. */
+export const territoryGoal = (e: Economy, k: number) => { const city = e.cities[k];
+  return RULES.cityGrowthPct * tvCut(e.countries[city.country - 1].research, "cityGrowth") * (1 - incFx(e, k, "urban")); };
+/** Melhor hex livre para o território da cidade crescer (como no Civilization): colado no país, até 5 do centro. */
+export function nextTerritory(w: World, e: Economy, city: City) {
+  let best = -1, bs = -Infinity;
+  const cx = city.hex % w.W, cy = (city.hex / w.W) | 0;
+  for (const j of hexesInRadius(city.hex, RULES.cityRadius, w.W, w.H)) {
+    if (w.owner[j] || !isLand(w.terrain[j])) continue;
+    let touches = false;
+    forNeighbors(j % w.W, (j / w.W) | 0, w.W, w.H, (n) => { if (w.owner[n] === city.country) touches = true; });
+    if (!touches) continue;
+    const sc = TERRAINS[w.terrain[j]].fertility + (w.resource[j] ? 0.5 : 0) + (w.river[j] ? 0.3 : 0) - 0.15 * hexDistance(j % w.W, (j / w.W) | 0, cx, cy, w.W);
+    if (sc > bs) { bs = sc; best = j; }
+  }
+  return best;
+}
+/** Hexes do país que podem virar centro urbano da cidade: vizinhos de um centro dela, até 5 do centro. */
+export function urbanOptions(w: World, e: Economy, city: City) {
+  const out = new Set<number>();
+  for (const u of city.urban) forNeighbors(u % w.W, (u / w.W) | 0, w.W, w.H, (j) => {
+    if (hexDistance(j % w.W, (j / w.W) | 0, city.hex % w.W, (city.hex / w.W) | 0, w.W) <= RULES.cityRadius && w.owner[j] === city.country && !e.urban[j] && isLand(w.terrain[j]) && !e.occupier[j]) out.add(j);
+  });
+  return [...out];
+}
+export const urbanCost = (city: City) => RULES.urbanCost * city.size;
+/** Ação do jogador: transforma um hex vizinho em centro urbano da cidade k (dinheiro: obras, ruas, mercado). */
+export function addUrban(w: World, e: Economy, k: number, hex: number): string | null {
+  const city = e.cities[k];
+  if (!city) return "Cidade inválida";
+  if (city.size >= RULES.maxCitySize) return "Cidade no tamanho máximo";
+  if (!urbanOptions(w, e, city).includes(hex)) return "Precisa ser hex do país, vizinho de um centro urbano da cidade e até 5 do centro";
+  const c = e.countries[city.country - 1], cost = urbanCost(city);
+  if (c.treasury < cost) return `Faltam ${Math.ceil(cost - c.treasury)} de dinheiro`;
+  c.treasury -= cost; city.size++; city.picked = [...(city.picked ?? []), hex]; e.urban[hex] = 1;
+  refresh(w, e);
+  return null;
+}
+
 /**
- * Uma vez por mês, a cidade ganha +1 hex (centro urbano) quando:
- *  - a população da cidade (ela e o campo que compra no mercado dela) cresceu cityGrowthPct desde o último hex ou a fundação; ou
- *  - o país está com pontos administrativos sobrando (no teto): o governo organiza a cidade e gasta os pontos.
- * O novo centro urbano é o vizinho mais povoado (terra do país). Não se compra com dinheiro: cidade é gente e organização.
+ * Uma vez por mês, como no Civilization: a cidade ganha +1 hex de TERRITÓRIO (um só) quando a população dela
+ * cresceu territoryGoal desde a fundação ou o último hex. Centro urbano não cresce sozinho: é ação do jogador
+ * (addUrban, dinheiro); a IA faz o mesmo quando a cidade tem gente bastante e o caixa sobra.
  */
 export function growCities(w: World, e: Economy) {
   let changed = false;
-  const grow = (city: City) => {
-    if (city.size >= RULES.maxCitySize) return false;
-    let best = -1;
-    for (const u of city.urban) forNeighbors(u % w.W, (u / w.W) | 0, w.W, w.H, (j) => {
-      if (hexDistance(j % w.W, (j / w.W) | 0, city.hex % w.W, (city.hex / w.W) | 0, w.W) <= 5 && w.owner[j] === city.country && !e.urban[j] && isLand(w.terrain[j]) && !e.occupier[j] && (best < 0 || w.pop[j] > w.pop[best])) best = j;
-    });
-    if (best < 0) return false;
-    city.size++; city.picked = [...(city.picked ?? []), best]; e.urban[best] = 1; // marca já: outra cidade não pega o mesmo hex
-    city.popMark = city.market.pop; // o próximo hex conta a partir daqui
-    claim(w, city.country, city.hex, borderRadius(city.size)); // a fronteira cresce com a cidade
-    return (changed = true);
-  };
-  for (const city of e.cities) {
-    if (!city.market.pop) continue;
+  e.cities.forEach((city, k) => {
+    if (!city.market.pop) return;
     city.popMark ??= city.market.pop; // fundação (ou save antigo): marca a população de partida
-    if (city.market.pop >= city.popMark * (1 + RULES.cityGrowthPct * (1 - incFx(e, e.cities.indexOf(city), "urban")))) grow(city);
-  }
-  e.countries.forEach((c, ci) => { // excesso administrativo: a maior cidade que ainda cresce ganha um hex
-    if ((c.admin ?? 0) < adminCap(e, ci + 1) * RULES.cityAdminShare) return;
-    const city = e.cities.filter((k) => k.country === ci + 1 && k.size < RULES.maxCitySize).sort((a, b) => b.market.pop - a.market.pop)[0];
-    const cost = RULES.cityAdminCost * (city?.size ?? 1);
-    if (city && (c.admin ?? 0) >= cost && grow(city)) c.admin! -= cost;
+    if (city.market.pop < city.popMark * (1 + territoryGoal(e, k))) return;
+    const j = nextTerritory(w, e, city);
+    if (j < 0) return; // sem terra livre por perto: espera (a marca não anda)
+    claim(w, city.country, j, 0); // o hex e o mar colado nele
+    city.popMark = city.market.pop; changed = true;
   });
   if (changed) refresh(w, e);
+  e.countries.forEach((c, ci) => { // IA: centro urbano novo quando a cidade tem gente bastante e o caixa sobra
+    if (e.humans.includes(ci + 1)) return;
+    for (const [k, city] of e.cities.entries()) {
+      if (city.country !== ci + 1 || city.size >= RULES.maxCitySize || c.treasury < urbanCost(city) * RULES.aiUrbanReserve) continue;
+      if (city.market.pop < RULES.aiUrbanPop * city.size) continue;
+      const opts = urbanOptions(w, e, city).sort((a, b) => w.pop[b] - w.pop[a]);
+      if (opts.length) addUrban(w, e, k, opts[0]);
+    }
+  });
 }
 
 export const borderRadius = (size: number) => Math.min(5, 1 + Math.floor(size / 2));

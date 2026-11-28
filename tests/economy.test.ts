@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {
   priceFactor, createEconomy, tick, build, buildingsFor, foundCity, trainSettlers, transferSize, dateLabel,
-  BUILDINGS, GOODS, RULES, MIN_PRICE, MAX_PRICE, borderRadius, settlersOf, growCities, cityReach, popCap,
+  BUILDINGS, GOODS, RULES, MIN_PRICE, MAX_PRICE, borderRadius, settlersOf, growCities, cityReach, popCap, addUrban, urbanOptions,
 } from "../src/economy.ts";
 import { generateWorld, isLand, claim, T, RESOURCES } from "../src/world.ts";
 import { forNeighbors } from "../src/hex.ts";
@@ -145,25 +145,29 @@ console.log("territory ok");
 }
 console.log("reserves ok");
 
-// cidade cresce +1 hex a cada 25% de gente a mais (ou com pontos administrativos sobrando); o campo longe dela é só território do país
+// cidade ganha +1 hex de TERRITÓRIO por vez a cada 10% de gente a mais; centro urbano só por ação (pontos administrativos)
 {
   const w4 = generateWorld(200, 100, 3, 2), e4 = createEconomy(w4), city = e4.cities[0];
+  e4.humans = [1];
   tick(w4, e4);
   assert.equal(city.size, 1);
   growCities(w4, e4); // marca a população de partida
-  assert.equal(city.size, 1);
-  city.market.pop = city.popMark! * (1 + RULES.cityGrowthPct) + 1; // cresceu 25%
+  const owned = () => [...e4.owned].filter((j) => w4.owner[j] === 1 && isLand(w4.terrain[j])).length, before = owned();
+  city.market.pop = city.popMark! * (1 + RULES.cityGrowthPct) + 1; // cresceu 10%
   growCities(w4, e4);
-  assert.equal(city.size, 2, "25% a mais de gente: +1 hex");
+  assert.equal(owned(), before + 1, "10% a mais de gente: +1 hex de território, um só");
+  assert.equal(city.size, 1, "centro urbano não cresce sozinho");
   growCities(w4, e4);
-  assert.equal(city.size, 2, "a marca andou: precisa crescer de novo");
-  // excesso de pontos administrativos também faz crescer
-  const { adminCap } = await import("../src/admin.ts");
-  e4.countries[0].admin = adminCap(e4, 1);
-  e4.cities[0].market.pop = e4.cities[0].popMark!;
-  growCities(w4, e4);
-  assert.ok(city.size === 3 && e4.countries[0].admin! < adminCap(e4, 1), "pontos administrativos sobrando: +1 hex");
-  assert.ok(city.urban.length === 3 && city.urban.every((j) => e4.urban[j]));
+  assert.equal(owned(), before + 1, "a marca andou: precisa crescer de novo");
+  // centro urbano: ação do jogador, com dinheiro
+  const opt = urbanOptions(w4, e4, city)[0];
+  e4.countries[0].treasury = 0;
+  assert.ok(addUrban(w4, e4, 0, opt), "sem dinheiro não dá");
+  e4.countries[0].treasury = 1000;
+  assert.equal(addUrban(w4, e4, 0, opt), null);
+  assert.ok(city.size === 2 && city.urban.includes(opt) && e4.urban[opt]);
+  const far2 = [...e4.owned].find((j) => w4.owner[j] === 1 && isLand(w4.terrain[j]) && !urbanOptions(w4, e4, city).includes(j) && !e4.urban[j]);
+  if (far2 !== undefined) assert.ok(addUrban(w4, e4, 0, far2), "só vizinho de centro urbano");
   assert.ok(popCap(w4, e4, city.urban[1]) > popCap(w4, e4, [...e4.owned].find((j) => !e4.urban[j] && isLand(w4.terrain[j]))!));
   // hex do país além do alcance da cidade: sem mercado, mas a gente conta no país
   const far = [...e4.owned].find((j) => w4.owner[j] === 1 && !e4.market[j] && isLand(w4.terrain[j]));

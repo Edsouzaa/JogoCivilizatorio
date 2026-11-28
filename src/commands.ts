@@ -13,7 +13,7 @@ import { privatize, nationalize } from "./firms.ts";
 import { queueBuild, cancelProject, pauseProject } from "./construction.ts";
 import { toggleRiver } from "./navigation.ts";
 import {
-  build, foundCity, trainSettlers, transferSize, buildRoad, buildHarbor, proposePact, cancelPact, refresh, type Economy,
+  build, foundCity, trainSettlers, transferSize, addUrban, buildRoad, buildHarbor, proposePact, cancelPact, refresh, type Economy,
 } from "./economy.ts";
 import { recruit, buildFleet, buildAir, orderMove, declareWar, makePeace, disband, frontOrder } from "./war.ts";
 import { proposeLaw, cancelLaw } from "./politics.ts";
@@ -47,6 +47,7 @@ export type Cmd =
   | { t: "buyHex"; hex: number } // compra hex livre colado no território (expansion.ts)
   | { t: "settlers" }
   | { t: "transfer"; from: number; to: number }
+  | { t: "urbanize"; city: number; hex: number } // hex vizinho vira centro urbano (dinheiro)
   | { t: "road"; city: number }
   | { t: "harbor"; city: number }
   | { t: "acceptCulture"; culture: number; off?: boolean }
@@ -175,6 +176,7 @@ export function applyCommand(w: World, e: Economy, country: number, c: Cmd): str
     }
     case "harbor": return ownCity(c.city) ? buildHarbor(e, c.city) : "Cidade não é sua";
     case "road": return ownCity(c.city) ? buildRoad(e, c.city) : "Cidade não é sua";
+    case "urbanize": return ownCity(c.city) && isInt(c.hex) ? addUrban(w, e, c.city, c.hex) : "Cidade não é sua";
     case "transfer": return ownCity(c.from) && ownCity(c.to) ? transferSize(w, e, c.from, c.to) : "Cidade não é sua";
     case "techSide": {
       if (typeof c.name !== "string") return "Tecnologia inválida";

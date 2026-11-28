@@ -303,6 +303,7 @@ for (const [name, fx] of [
   ["Diplomacia permanente", { technologySpread: 0.05 }], ["Correios", { knowledgeDiffusion: 0.05 }], ["Vacinação variólica", { publicHealth: 0.05 }],
   ["Concreto armado", { constructionSpeed: 0.05, infrastructureMaintenance: 0.05 }], ["Feudalismo", { armySuppression: 0.1 }], ["Navegação", { navalOrganization: 0.05 }],
   ["Caças a jato", { airOrganization: 0.1 }], ["Mísseis", { airBombing: 0.15 }], ["Aviação", { airLogistics: 0.1 }], ["Catedrais", { culturalIntegration: 0.1 }],
+  ["Arquitetura", { cityGrowth: 0.1 }], ["Técnicas de construção gótica", { cityGrowth: 0.1 }], ["Cartografia", { cityGrowth: 0.1 }], ["Ferrovias", { cityGrowth: 0.1 }],
   ["Escrita", { assimilation: 0.1 }], ["Correios", { migrationControl: 0.1 }], ["Construção modular", { constructionSpeed: 0.05 }],
 ] as const) { const t = TECHS.find((x) => x.name === name)!; t.fx = { ...(t.fx ?? {}), ...fx }; }
 

@@ -276,7 +276,8 @@ Guerra geral (`WAR`): `divisionSize` 25, `recruitCost` 60, `upkeep` 0,3, `reinfo
 | `foreignShare` | 0,25 | sobra que vai a parceiros |
 | `tariff` | 0,1 | tarifa padrão |
 | `taxBaseEfficiency` | 0,5 | arrecadação = imposto × (isto + legitimidade) |
-| `cityGrowthPct` | 0,25 | +1 hex urbano a cada 25% de gente |
+| `cityGrowthPct` | 0,1 | +1 hex de território (um por vez, até 5 do centro) a cada 10% de gente; `cityGrowth` reduz |
+| `urbanCost` | 40 | centro urbano novo (ação do jogador): 40 × tamanho em dinheiro |
 | `popCapRural` / `popCapUrban` | 600 / 2500 | tetos de população |
 | `researchBase` / `researchPerPop` | 3 / 1000 | pesquisa = base + √(pop/1000) |
 | `harborTrade` / `roadTrade` | 0,25 / 0,1 | comércio por nível de porto/estrada |

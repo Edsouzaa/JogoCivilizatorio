@@ -18,6 +18,7 @@ for (const b of BUILDINGS) {
 }
 
 const w = generateWorld(200, 100, 4, 2), e = createEconomy(w), c = e.countries[0];
+e.humans = [1]; // jogador: a IA não mexe nos centros urbanos do teste
 const farm = BUILDINGS.findIndex((b) => b.name === "Fazenda"), GRAIN = GOODS.indexOf("Grãos"), CATTLE = GOODS.indexOf("Gado");
 const hex = [...e.owned].find((i) => w.owner[i] === 1 && !e.urban[i] && e.market[i] === 1)!;
 w.resource[hex] = GRAIN; w.resource2[hex] = 0; w.pop[hex] = 1e4; e.levels[farm][hex] = 4; e.producers.add(hex);

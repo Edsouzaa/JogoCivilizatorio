@@ -122,6 +122,7 @@ export const TECH_VARS = {
   publicHealth: ["Social", "− chance de peste", "events.ts"],
   diseaseResistance: ["Social", "− atrito por doença (chuva, selva)", "logistics.ts"],
   lifeExpectancy: ["Social", "anos de vida a mais dos personagens", "characters.ts"],
+  cityGrowth: ["Social", "− gente a mais para a cidade ganhar +1 hex de território", "economy.ts territoryGoal"],
   urbanPlanning: ["Social", "alcance do mercado da cidade (hexes)", "economy.ts cityReach"],
   infrastructureMaintenance: ["Social", "− manutenção das construções", "eramods.ts econ(upkeep)"],
   disasterResponse: ["Social", "fome acaba mais cedo", "events.ts"],

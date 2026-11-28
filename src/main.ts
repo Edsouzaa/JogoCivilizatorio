@@ -4,7 +4,7 @@ import { CLIMATE_COLORS } from "./world.ts";
 import { generateWorld, colorize, MAP_MODES, TERRAINS, RESOURCES, RES_COLORS, BIOME_FILES, CLIMATES, T, isLand, deepOcean, generateContinents, generateRiverSystems, HEX_MODES, type World } from "./world.ts";
 import {
   createEconomy, tick, build, buildCost, buildingsFor, foundCity, trainSettlers, transferSize, dateLabel, settlersOf,
-  proposePact, cancelPact, hasPact, INFAMY, popCap, jobsAt, outputOf, cityName, cityReach, maxRoad, maxHarbor,
+  proposePact, cancelPact, hasPact, INFAMY, popCap, jobsAt, outputOf, cityName, cityReach, urbanOptions, urbanCost, territoryGoal, nextTerritory, maxRoad, maxHarbor,
   BASE_PRICE, BUILDINGS, GOODS, RULES, techFor, canBuild, SECTOR, type Economy, type Division,
 } from "./economy.ts";
 import { WAR_ECONOMY, WAR_ECON, CONVERSIONS } from "./wareconomy.ts";
@@ -626,6 +626,7 @@ document.addEventListener("pointerdown", (e) => {
   if (!el || el.dataset.tnode && !el.dataset.tech) return;
   const d = el.dataset;
   if (d.build) return doBuild(Number(d.build));
+  if (d.urbanize) { const [k, hx] = d.urbanize.split(":").map(Number); return cmd({ t: "urbanize", city: k, hex: hx }); }
   if (d.transfer) return cmd({ t: "transfer", from: eco.market[selected] - 1, to: Number(d.transfer) });
   if (d.act === "found" && selectedDiv) return askFound(selectedDiv);
   if (d.act === "outpost" && selectedDiv) return cmd({ t: "outpost", unit: selectedDiv });
@@ -2005,9 +2006,10 @@ function hexHtml() {
   const ct = world.continent?.[i];
   if (ct) h += ` · continente <b>${world.continents![ct - 1].name}</b> <button data-continent="${ct}" title="Renomear continente"><i class=i-edit></i></button>`;
   h += ` · cabem ${fmt(popCap(world, eco, i))}` + (world.owner[i] ? ` · controle ${pct(eco.control[i])}` : "");
-  if (active && world.owner[i] === active && !eco.urban[i] && isLand(world.terrain[i])) { // comprar como centro urbano da cidade vizinha
-    const k = eco.cities.findIndex((cc) => cc.country === active && cc.urban.some((u) => hexDistance(u % W, (u / W) | 0, i % W, (i / W) | 0, W) === 1));
-    if (k >= 0) { const ck = eco.cities[k], goal = (ck.popMark ?? ck.market.pop) * (1 + RULES.cityGrowthPct); h += `<br><small><i class=i-city></i> ${ck.name} ganha +1 hex com +${Math.round(RULES.cityGrowthPct * 100)}% de gente desde o último (${fmt(ck.market.pop)} de ${fmt(goal)}) ou com pontos administrativos sobrando.</small>`; }
+  if (active && world.owner[i] === active && !eco.urban[i] && isLand(world.terrain[i])) { // centro urbano: ação do jogador (dinheiro)
+    const k = eco.cities.findIndex((cc) => cc.country === active && urbanOptions(world, eco, cc).includes(i));
+    if (k >= 0) { const ck = eco.cities[k], cost = urbanCost(ck), cash = eco.countries[active - 1].treasury;
+      h += `<br><button data-urbanize="${k}:${i}"${cash < cost ? " disabled" : ""}><i class=i-city></i> Tornar centro urbano de ${ck.name} (${cost})</button>${cash < cost ? ` <small class="bad">tem ${Math.floor(cash)}</small>` : ""}`; }
   }
   if (world.owner[i] && isLand(world.terrain[i])) { // subsistência do hex (subsistence.ts)
     const c = eco.countries[world.owner[i] - 1], s = subsistAt(world, eco, i, c, 1 / 200, jobsAt(world, eco, i), BUILDINGS);
@@ -2103,7 +2105,7 @@ function hexHtml() {
         (acc < 0.99 ? ` <span class="bad">(${pct(1 - acc)} de cultura não aceita)</span>` : "");
     }
     h += `<br><b>${city.name}</b>${city.country === active ? ` <button data-rename="city:${eco.cities.indexOf(city)}" title="Renomear"><i class=i-edit></i></button>` : ""} · tamanho ${city.size} · pop urbana ${fmt(city.urban.reduce((s, j) => s + world.pop[j], 0))}` +
-      ` <small>(cresce comprando centro urbano vizinho)</small>` +
+      ` <small>(centro urbano novo: clique num hex vizinho)</small>` + territoryLine(eco.cities.indexOf(city)) +
       (others.length && city.size > 1 ? `<br>Passar 1 de tamanho para: ${others.map(([k, idx]) => `<button data-transfer="${idx}">${k.name}</button>`).join(" ")}` : "");
   }
   return h + (message ? `<br><span class="bad">${message}</span>` : "");
@@ -2249,6 +2251,11 @@ function drawSecondResources() {
     units.moveTo(sx, sy - z); units.lineTo(sx - k * z, sy - 0.5 * z); units.lineTo(sx - k * z, sy + 0.5 * z); units.lineTo(sx, sy + z); units.closePath();
     units.fill();
   }
+}
+/** Progresso do território da cidade (+1 hex a cada X% de gente, como no Civilization). */
+function territoryLine(k: number) {
+  const ck = eco.cities[k], g = territoryGoal(eco, k), goal = (ck.popMark ?? ck.market.pop) * (1 + g), free = nextTerritory(world, eco, ck) >= 0;
+  return `<br><small><i class=i-flag></i> Território: +1 hex com +${Math.round(g * 100)}% de gente desde o último (${fmt(ck.market.pop)} de ${fmt(goal)})${free ? "" : " · <span class=bad>sem terra livre até 5 hexes</span>"}</small>`;
 }
 /** Cidade selecionada: contorno branco da área que ela atende e hexes urbanos piscando de leve (a grade continua visível). */
 let cityArea: { key: string; segs: number[]; urban: number[] } | null = null;
