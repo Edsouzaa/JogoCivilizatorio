@@ -132,6 +132,8 @@ Fila de implementação a partir da lista grande de pedidos. A ordem segue a dep
 - Personagens, etapa 6: diplomata como cargo (3 candidatos; diplomacia dá pontos a mais por gesto e tolerância nos acordos; negociações na vida dele e na crônica); avaliação do comando em cada batalha (números, terreno, suprimento, troca de baixas) no livro; crônica filtrável por tipo. Referência de variáveis em docs/variaveis.md.
 - Tecnologia em três áreas (Produção, Militar, Social) com 211 tecnologias (98 novas), pré-requisitos cruzados, 110 variáveis com leitura central (techvars.ts), difusão parcial entre vizinhos e parceiros, Complexidade Social com instituições; árvore em abas com requisitos externos `Nome (Era)`, legenda das linhas e painel de detalhes.
 - Tecnologia, etapa 2: pesquisa em paralelo (uma por área, vagas por Universidades, Academias científicas e Computadores, pontos divididos com perda de foco); 43 leis mexem nas variáveis de tecnologia (campo `vars`); painel da tecnologia mostra os métodos de produção liberados com os insumos que exigem.
+- População: corrigida a queda no começo do jogo (vagas vazias não tiram gente da roça; quem vive da terra se sustenta abaixo da capacidade; neve polar não corta duas vezes; guarnição em casa come da terra; IA não faz mina em cidade com fome). Teste de regressão em tests/population.test.ts.
+- Tecnologia, etapa 3: IA usa a pesquisa paralela pela área preferida; eventos (com prazo) e incentivos (pelo peso da região) mexem nas variáveis de tecnologia; efeitos em vigor na Visão Geral.
 
 ## Próximos (nesta ordem)
 
@@ -152,7 +154,7 @@ Fila de implementação a partir da lista grande de pedidos. A ordem segue a dep
 8. **População**
     - Cultura/língua/religião por POP (hoje é por cidade), grupos culturais, famílias de línguas e religiões, surgimento e divisão de culturas.
 9. **Leis**
-11. **Tecnologia, etapa 3**: IA usando a pesquisa paralela e escolhendo a área pela personalidade; incentivos e eventos com variáveis de tecnologia.
+11. **Tecnologia, etapa 4**: descobertas inesperadas (eventos de inovação), espionagem tecnológica e difusão por conquista e ocupação.
 10. **Personagens, etapa 7**: idiomas aprendidos por convivência (diplomata no estrangeiro), mortos/feridos/capturados separados no combate, narrativa da biografia por IA (opcional, só com fatos registrados).
 10. **Construção estilo Vic3 (resto)**: setor de construção (capacidade, materiais), propriedade dos edifícios, privatização e nacionalização, investimento estrangeiro.
 11. **Diplomacia**

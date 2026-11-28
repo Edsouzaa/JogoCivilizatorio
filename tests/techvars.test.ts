@@ -59,3 +59,27 @@ console.log(`techvars ok (${TECHS.length} tecnologias, ${Object.keys(TECH_VARS).
   for (const ls of Object.values(LAWS)) for (const l of ls) for (const k of Object.keys(l.vars ?? {})) assert.ok(k in TECH_VARS, `${l.name}: ${k}`);
   console.log("law vars ok");
 }
+
+// eventos e incentivos somam nas mesmas variáveis; evento tem prazo; IA usa as vagas de pesquisa por área
+{
+  const { EVENT_LIST, applyChoice } = await import("../src/choices.ts");
+  const { runAI, preferredAreas } = await import("../src/ai.ts");
+  const { areaOf, researchSlots } = await import("../src/tech.ts");
+  const w4 = generateWorld(120, 60, 5, 2), e4 = createEconomy(w4), c4 = e4.countries[0];
+  tick(w4, e4);
+  const ev = EVENT_LIST.find((x) => x.title === "Mercadores estrangeiros")!;
+  applyChoice(e4, 1, ev, 0); tick(w4, e4);
+  assert.ok(tv(c4.research, "importCapacity") >= 0.15 - 1e-9, "evento entra na variável");
+  e4.week += 60; tick(w4, e4);
+  assert.ok(tv(c4.research, "importCapacity") < 0.15, "e sai no prazo");
+  for (const x of EVENT_LIST) for (const o of x.options) for (const k of Object.keys(o.fx.vars ?? {})) assert.ok(k in TECH_VARS, `${x.title}: ${k}`);
+  // IA: com Universidades, abre uma pesquisa paralela noutra área
+  c4.research.known.add("Universidades");
+  assert.ok(researchSlots(c4.research) >= 2);
+  runAI(w4, e4, 1);
+  const busy = [c4.research.researching, ...(c4.research.side ?? [])].filter(Boolean);
+  assert.ok((c4.research.side?.length ?? 0) >= 1, "IA usa a vaga");
+  assert.equal(new Set(busy.map((n) => areaOf(TECHS.find((t) => t.name === n)!))).size, busy.length, "uma por área");
+  assert.equal(preferredAreas(w4, e4, 1).length, 3);
+  console.log("events/AI vars ok");
+}

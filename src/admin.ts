@@ -4,6 +4,7 @@
 // Complexidade Social da região. O efeito cresce aos poucos (progresso) e alguns deixam marcas permanentes.
 import { BUILDINGS, type Economy, type City } from "./economy.ts";
 import { TECHS, areaOf } from "./tech.ts";
+import type { TechVar } from "./techvars.ts";
 import { tv, tvMul, tvCut } from "./techvars.ts";
 
 export const ADMIN = {
@@ -21,6 +22,7 @@ type Def = {
   desc: string; fx: [FxKey, number][]; ramp: number; max: number; // semanas até o efeito cheio; duração máxima
   group?: string; perm?: boolean; // grupo de exclusão; efeito permanente (acumula e fica)
   req?: (e: Economy, cities: number[]) => string | null; glyph: string;
+  vars?: Partial<Record<TechVar, number>>; // variáveis de tecnologia no país, pelo peso da região e pelo progresso
 };
 /** Alguma construção da região passa no teste? (BUILDINGS só é lido em tempo de execução: import circular com economy.ts) */
 function has(e: Economy, cities: number[], f: (d: (typeof BUILDINGS)[number]) => boolean) {
@@ -38,7 +40,7 @@ export const INCENTIVES: Record<string, Def> = {
   "Impor ideias": { cost: 30, upkeep: 2, cat: "Administração e estabilidade", desc: "Propaganda pela lei em votação: +10% de apoio (até +30%); minorias resistem (+agitação).", fx: [["unrest", 0.02]], ramp: 4, max: 104, glyph: "news" },
   "Reforma administrativa": { cost: 25, upkeep: 1.5, cat: "Administração e estabilidade", desc: "Menos desvios: arrecadação efetiva da região +10%.", fx: [["tax", 0.1]], ramp: 26, max: 104, glyph: "admin" },
   "Pacificação regional": { cost: 25, upkeep: 2, cat: "Administração e estabilidade", desc: "Acordos locais: menos agitação e separatismo.", fx: [["unrest", -0.08]], ramp: 13, max: 104, glyph: "peace" },
-  "Combate à corrupção": { cost: 30, upkeep: 1.5, cat: "Administração e estabilidade", desc: "Fiscalização: arrecadação efetiva +8% e um pouco mais de legitimidade.", fx: [["tax", 0.08], ["legitimacy", 0.001]], ramp: 26, max: 104, glyph: "pick" },
+  "Combate à corrupção": { vars: { recordKeeping: 0.05 }, cost: 30, upkeep: 1.5, cat: "Administração e estabilidade", desc: "Fiscalização: arrecadação efetiva +8% e um pouco mais de legitimidade.", fx: [["tax", 0.08], ["legitimacy", 0.001]], ramp: 26, max: 104, glyph: "pick" },
   "Campanha de ordem pública": { cost: 20, upkeep: 1.5, cat: "Administração e estabilidade", desc: "Guardas e patrulhas: menos banditismo e agitação; controle +10%.", fx: [["unrest", -0.05], ["control", 0.4]], ramp: 8, max: 52, glyph: "fort" },
   // B. Economia e desenvolvimento
   "Incentivar agricultura": { cost: 20, upkeep: 1, cat: "Economia e desenvolvimento", desc: "Fazendas e pastos da região produzem até 20% a mais.", fx: [["farm", 0.2]], ramp: 26, max: 260, group: "foco econômico", glyph: "bread" },
@@ -46,32 +48,32 @@ export const INCENTIVES: Record<string, Def> = {
     req: (e, cs) => has(e, cs, (d) => !d.industry && d.for.length > 0) ? null : "Precisa de uma extratora na região" },
   "Incentivar indústria": { cost: 25, upkeep: 1.5, cat: "Economia e desenvolvimento", desc: "Indústrias e oficinas da região produzem até 15% a mais.", fx: [["industry", 0.15]], ramp: 26, max: 260, group: "foco econômico", glyph: "build",
     req: (e, cs) => has(e, cs, (d) => !!d.industry) ? null : "Precisa de uma indústria na região" },
-  "Desenvolvimento comercial": { cost: 25, upkeep: 1, cat: "Economia e desenvolvimento", desc: "Mercados e comerciantes: acesso ao mercado nacional +10%.", fx: [["access", 0.1]], ramp: 13, max: 156, glyph: "trade" },
-  "Obras públicas": { cost: 30, upkeep: 2, cat: "Economia e desenvolvimento", desc: "Mais pontos de construção no país (pelo peso da região).", fx: [["construction", 0.3]], ramp: 4, max: 104, glyph: "build" },
-  "Modernização regional": { cost: 35, upkeep: 2, cat: "Economia e desenvolvimento", desc: "Novos métodos e técnicas: pesquisa do país +10% (pelo peso da região).", fx: [["research", 0.1]], ramp: 26, max: 260, glyph: "tech" },
+  "Desenvolvimento comercial": { vars: { marketIntegration: 0.05 }, cost: 25, upkeep: 1, cat: "Economia e desenvolvimento", desc: "Mercados e comerciantes: acesso ao mercado nacional +10%.", fx: [["access", 0.1]], ramp: 13, max: 156, glyph: "trade" },
+  "Obras públicas": { vars: { constructionEfficiency: 0.05 }, cost: 30, upkeep: 2, cat: "Economia e desenvolvimento", desc: "Mais pontos de construção no país (pelo peso da região).", fx: [["construction", 0.3]], ramp: 4, max: 104, glyph: "build" },
+  "Modernização regional": { vars: { innovation: 0.1 }, cost: 35, upkeep: 2, cat: "Economia e desenvolvimento", desc: "Novos métodos e técnicas: pesquisa do país +10% (pelo peso da região).", fx: [["research", 0.1]], ramp: 26, max: 260, glyph: "tech" },
   "Incentivar urbanização": { cost: 30, upkeep: 1.5, cat: "Economia e desenvolvimento", desc: "A cidade ganha hexes com 40% menos crescimento de gente.", fx: [["urban", 0.4]], ramp: 13, max: 156, glyph: "city" },
   "Desenvolvimento de infraestrutura": { cost: 25, upkeep: 1.5, cat: "Economia e desenvolvimento", desc: "Estradas e portos: acesso +8% e mais pontos de construção.", fx: [["access", 0.08], ["construction", 0.1]], ramp: 13, max: 156, glyph: "road",
     req: (e, cs) => (e.countries[(e.cities[cs[0]]?.country ?? 1) - 1].cpWeek ?? 0) > 0 ? null : "Precisa de capacidade de construção" },
   // C. Sociedade, educação e população
   "Mobilidade social": { cost: 25, upkeep: 1, cat: "Sociedade, educação e população", desc: "Mais gente muda de profissão: pesquisa +3% e menos agitação.", fx: [["research", 0.03], ["unrest", -0.02]], ramp: 26, max: 156, glyph: "people" },
-  "Campanha de alfabetização": { cost: 25, upkeep: 1.5, cat: "Sociedade, educação e população", desc: "Escolas e cartilhas: letrados sobem (fica depois que acabar).", fx: [["literacy", 0.05]], ramp: 26, max: 260, perm: true, glyph: "book",
+  "Campanha de alfabetização": { vars: { educationAccess: 0.15 }, cost: 25, upkeep: 1.5, cat: "Sociedade, educação e população", desc: "Escolas e cartilhas: letrados sobem (fica depois que acabar).", fx: [["literacy", 0.05]], ramp: 26, max: 260, perm: true, glyph: "book",
     req: (e, cs) => e.countries[(e.cities[cs[0]]?.country ?? 1) - 1].research.known.has("Escrita") ? null : "Precisa de Escrita" },
-  "Formação profissional": { cost: 30, upkeep: 1.5, cat: "Sociedade, educação e população", desc: "Oficinas-escola: indústrias rendem mais (qualificação fica).", fx: [["skill", 0.05]], ramp: 26, max: 260, perm: true, glyph: "worker",
+  "Formação profissional": { vars: { laborProductivity: 0.03 }, cost: 30, upkeep: 1.5, cat: "Sociedade, educação e população", desc: "Oficinas-escola: indústrias rendem mais (qualificação fica).", fx: [["skill", 0.05]], ramp: 26, max: 260, perm: true, glyph: "worker",
     req: (e, cs) => has(e, cs, (d) => !!d.industry) ? null : "Precisa de uma oficina ou indústria na região" },
   "Atrair imigrantes": { cost: 25, upkeep: 1.5, cat: "Sociedade, educação e população", desc: "Terra e trabalho prometidos: a região cresce 30% mais rápido.", fx: [["growth", 0.3]], ramp: 13, max: 156, glyph: "people" },
   "Incentivar natalidade": { cost: 20, upkeep: 1, cat: "Sociedade, educação e população", desc: "Apoio às famílias: crescimento natural +40%.", fx: [["growth", 0.4]], ramp: 26, max: 260, glyph: "heart" },
   "Integração cultural": { cost: 25, upkeep: 1.5, cat: "Sociedade, educação e população", desc: "Convivência: minorias pesam menos na lealdade (progresso fica).", fx: [["culture", 0.05]], ramp: 26, max: 260, perm: true, glyph: "people" },
   "Promoção da língua oficial": { cost: 25, upkeep: 1.5, cat: "Sociedade, educação e população", desc: "Língua oficial ensinada: minorias pesam menos (progresso fica).", fx: [["culture", 0.04]], ramp: 26, max: 260, perm: true, glyph: "book" },
   "Incentivar instituições religiosas": { cost: 20, upkeep: 1, cat: "Sociedade, educação e população", desc: "Templos e clero: legitimidade sobe aos poucos.", fx: [["legitimacy", 0.002]], ramp: 13, max: 156, glyph: "church" },
-  "Assistência social": { cost: 25, upkeep: 2, cat: "Sociedade, educação e população", desc: "Ajuda aos mais pobres: menos agitação e ninguém morre de fome.", fx: [["unrest", -0.06], ["famine", 1]], ramp: 8, max: 156, glyph: "heart" },
+  "Assistência social": { vars: { healthcare: 0.1 }, cost: 25, upkeep: 2, cat: "Sociedade, educação e população", desc: "Ajuda aos mais pobres: menos agitação e ninguém morre de fome.", fx: [["unrest", -0.06], ["famine", 1]], ramp: 8, max: 156, glyph: "heart" },
   // D. Militar e segurança
-  "Recrutamento regional": { cost: 25, upkeep: 1.5, cat: "Militar e segurança", desc: "Mais recrutas no país (pelo peso da região).", fx: [["manpower", 0.05]], ramp: 8, max: 104, glyph: "soldier",
+  "Recrutamento regional": { vars: { armyMobilization: 0.1 }, cost: 25, upkeep: 1.5, cat: "Militar e segurança", desc: "Mais recrutas no país (pelo peso da região).", fx: [["manpower", 0.05]], ramp: 8, max: 104, glyph: "soldier",
     req: (e, cs) => popOf(e, cs) >= 500 ? null : "Precisa de 500 pessoas na região" },
-  "Preparação militar": { cost: 30, upkeep: 2, cat: "Militar e segurança", desc: "Treino: suas tropas na região +0,5 no dado.", fx: [["readiness", 0.5]], ramp: 13, max: 104, glyph: "military" },
+  "Preparação militar": { vars: { armyRecovery: 0.1 }, cost: 30, upkeep: 2, cat: "Militar e segurança", desc: "Treino: suas tropas na região +0,5 no dado.", fx: [["readiness", 0.5]], ramp: 13, max: 104, glyph: "military" },
   "Fortificação regional": { cost: 30, upkeep: 1.5, cat: "Militar e segurança", desc: "Muralhas e torres: +1 no dado defendendo na região.", fx: [["defense", 1]], ramp: 26, max: 260, glyph: "fort",
     req: (e, cs) => (e.countries[(e.cities[cs[0]]?.country ?? 1) - 1].cpWeek ?? 0) > 0 ? null : "Precisa de capacidade de construção" },
   "Patriotismo regional": { cost: 25, upkeep: 1.5, cat: "Militar e segurança", desc: "Bandeiras e desfiles: menos agitação e mais recrutas.", fx: [["unrest", -0.04], ["manpower", 0.02]], ramp: 13, max: 104, glyph: "flag" },
-  "Segurança de fronteira": { cost: 25, upkeep: 1.5, cat: "Militar e segurança", desc: "Postos e patrulhas: controle +10% e +0,5 no dado defendendo.", fx: [["control", 0.4], ["defense", 0.5]], ramp: 8, max: 104, glyph: "fort" },
+  "Segurança de fronteira": { vars: { migrationControl: 0.1 }, cost: 25, upkeep: 1.5, cat: "Militar e segurança", desc: "Postos e patrulhas: controle +10% e +0,5 no dado defendendo.", fx: [["control", 0.4], ["defense", 0.5]], ramp: 8, max: 104, glyph: "fort" },
 };
 export type IncentiveKind = string;
 /** Incentivo ativo: numa cidade (city) ou num estado inteiro (state). */
@@ -101,6 +103,17 @@ export function incCountryFx(e: Economy, country: number, key: FxKey) {
 /** Instituições: tecnologias sociais conhecidas (governo, administração, educação, saúde...). */
 const institutions = (c: Economy["countries"][number]) => { let n = 0; for (const t of c.research.known) if (SOCIAL.has(t)) n++; return n; };
 const SOCIAL = new Set(TECHS.filter((t) => areaOf(t) === "Social").map((t) => t.name));
+/** Variáveis de tecnologia que os incentivos do país somam (pop da região ÷ pop do país × progresso). */
+export function incCountryVars(e: Economy, country: number) {
+  const out: Record<string, number> = {}, tot = e.cities.reduce((s, k) => s + (k.country === country ? k.market.pop : 0), 0);
+  if (!tot) return out;
+  for (const x of e.incentives ?? []) {
+    const d = INCENTIVES[x.kind]; if (!d?.vars || e.cities[x.city]?.country !== country) continue;
+    const w = citiesOf(e, x).reduce((s, k) => s + (e.cities[k]?.market.pop ?? 0), 0) / tot * progressOf(e, x);
+    for (const [k, v] of Object.entries(d.vars)) out[k] = (out[k] ?? 0) + v! * w;
+  }
+  return out;
+}
 /** Complexidade Social do país inteiro (todas as cidades). */
 export const countrySocialComplexity = (e: Economy, country: number) => socialComplexity(e, e.cities.map((k, i) => (k.country === country ? i : -1)).filter((i) => i >= 0));
 /** Complexidade Social (0–100+) de um conjunto de cidades: diversidade de cultura, língua e religião, urbanização, tamanho, letrados e classes. */

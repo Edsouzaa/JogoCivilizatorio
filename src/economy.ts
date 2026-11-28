@@ -4,7 +4,7 @@ import { stepRivers } from "./navigation.ts";
 import { econ, debtCap } from "./eramods.ts";
 import { subsistAt, SUBSIST, type SubInfo } from "./subsistence.ts";
 import { chronicle, type Ev } from "./chronicle.ts";
-import { tv, tvMul, tvCut } from "./techvars.ts";
+import { tv, tvMul, tvCut, type TechVar } from "./techvars.ts";
 const LIVESTOCK = new Set(["Pasto", "Estábulo"]);
 const RAW = new Set<string>(RESOURCES); // matéria-prima: recurso natural (o resto é manufaturado)
 /** Vagas das construções do hex: quem trabalha nelas não vive da terra. */
@@ -56,7 +56,7 @@ import { foundingCost, updateExpansion } from "./expansion.ts";
 import { expireProposals, type Proposal, type Vote } from "./proposals.ts";
 import { rulerOf, attrMod, CHAR, noteRuler, lawNote, note, diplomatOf, diplomatBonus, type Character, skill } from "./characters.ts";
 import { homeIdentity, stepCulture, type Identity } from "./culture.ts";
-import { ADMIN, hasIncentive, stepAdmin, adminCap, INCENTIVES, incFx, incCountryFx, type Incentive } from "./admin.ts";
+import { ADMIN, hasIncentive, stepAdmin, adminCap, INCENTIVES, incFx, incCountryFx, incCountryVars, type Incentive } from "./admin.ts";
 import { BUILDING_KIND } from "./pops.ts";
 
 /** Bens do jogo: matérias-primas do mapa (mesmos índices de RESOURCES) + produtos industriais. */
@@ -339,6 +339,7 @@ export type Country = {
   diplomat?: number;    // personagem no cargo de diplomata (characters.ts)
   heirWaiting?: number; // herdeiro criança esperando a maioridade (há regente)
   incLiteracy?: number; incSkill?: number; incCulture?: number; // marcas permanentes dos incentivos (admin.ts)
+  mods?: { name: string; vars: Partial<Record<TechVar, number>>; until: number }[]; // efeitos de eventos com prazo (choices.ts)
   subSold?: number;     // valor do excedente de subsistência vendido na semana
   sub?: { capacity: number; dependants: number; gross: number; self: number; surplus: number; deficit: number }; // totais da subsistência (subsistence.ts)
   bonus: Float64Array;  // +fração de produção por construção, vinda das tecnologias
@@ -1107,7 +1108,11 @@ export function tick(w: World, e: Economy) {
     c.manpower = Math.min(cap, c.manpower + cap * RULES.manpowerRegen * tvMul(c.research, "armyMobilization"));
     updatePolitics(c.politics, c.pops, c.research.era);
     { const lv: Record<string, number> = {}; for (const cat of Object.keys(LAWS)) for (const [k, v] of Object.entries(lawOf(c.politics, cat).vars ?? {})) lv[k] = (lv[k] ?? 0) + v!;
-      const key = JSON.stringify(lv); if (key !== JSON.stringify(c.research.extra ?? {})) c.research.extra = lv; } // leis usam as mesmas variáveis das tecnologias
+      c.mods = (c.mods ?? []).filter((m) => m.until > e.week); // efeitos de eventos com prazo
+      for (const m of c.mods) for (const [k, v] of Object.entries(m.vars)) lv[k] = (lv[k] ?? 0) + v!;
+      for (const [k, v] of Object.entries(incCountryVars(e, ci + 1))) lv[k] = (lv[k] ?? 0) + v;
+      for (const k of Object.keys(lv)) lv[k] = Math.round(lv[k] * 1e4) / 1e4; // arredonda: não troca o objeto (e o cache) por ruído
+      const key = JSON.stringify(lv); if (key !== JSON.stringify(c.research.extra ?? {})) c.research.extra = lv; } // leis, incentivos e eventos usam as mesmas variáveis das tecnologias
     c.radicals = updateLoyalty(c.pops, c.politics.legitimacy, techSum(c.research, "unrest") + lawFx(c.politics, "unrest", c.control) + (c.culturePenalty ?? 0) * (1 - (c.incCulture ?? 0)) * tvCut(c.research, "socialCohesion") + incCountryFx(e, ci + 1, "unrest") - tv(c.research, "publicOrder"));
     c.politics.legitimacy = Math.min(1, c.politics.legitimacy + incCountryFx(e, ci + 1, "legitimacy")); // templos, combate à corrupção // + leis + minorias não aceitas
     c.politics.legitimacy = Math.max(0, c.politics.legitimacy - updateStates(e, ci + 1)); // estados insatisfeitos

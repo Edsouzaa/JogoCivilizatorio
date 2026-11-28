@@ -510,7 +510,7 @@ const fxText = (fx: Effects) => [
   fx.treasury ? `${fx.treasury > 0 ? "+" : ""}${Math.round(fx.treasury * 100)}% do tesouro` : "",
   fx.legitimacy ? `legitimidade ${fx.legitimacy > 0 ? "+" : ""}${Math.round(fx.legitimacy * 100)}` : "",
   fx.research ? "pesquisa adiantada" : "", fx.admin ? `${fx.admin > 0 ? "+" : ""}${fx.admin} pontos adm.` : "",
-  fx.pop ? `${Math.round(fx.pop * 100)}% da população` : "", fx.infamy ? `+${fx.infamy} infâmia` : "",
+  fx.pop ? `${Math.round(fx.pop * 100)}% da população` : "", fx.infamy ? `+${fx.infamy} infâmia` : "", ...Object.entries(fx.vars ?? {}).map(([k, v]) => `${k} ${v! > 0 ? "+" : ""}${v} por ${fx.weeks ?? 52} semanas`),
 ].filter(Boolean).join(" · ") || "nada muda";
 
 // ---------------- multiplayer (lockstep; ver server/server.ts) ----------------
@@ -1293,7 +1293,7 @@ function overviewHtml() {
   const c = eco.countries[active - 1], card = (k: string, v: string) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`;
   return `<div class="cards">${card("População", fmt(c.pop))}${card("PIB anual", fmt(c.gdpWeek * 52))}${card("Dívida", fmt(c.debt))}${card("Controle", pct(c.control ?? 1))}` +
     `${card("Recrutas", fmt(c.manpower))}${card("Infâmia", String(Math.round(c.infamy)))}${card("Cidades", String(eco.cities.filter((k) => k.country === active).length))}${card("Colonos", String(settlersOf(eco, active)))}</div>` +
-    headerHtml() + warsHtml() + chronicleHtml(eventsOfCountry(eco, active), 25);
+    headerHtml() + warsHtml() + ((c.mods ?? []).length ? `<h3>Efeitos em vigor</h3><small>${c.mods!.map((m) => `${m.name}: ${Object.entries(m.vars).map(([k, v]) => `${k} ${v! > 0 ? "+" : ""}${v}`).join(", ")} (até ${dateLabel(m.until)})`).join("<br>")}</small>` : "") + chronicleHtml(eventsOfCountry(eco, active), 25);
 }
 /** Crônica: acontecimentos registrados (mais recentes primeiro), com dia da semana e os personagens envolvidos. */
 let chronFilter = "";

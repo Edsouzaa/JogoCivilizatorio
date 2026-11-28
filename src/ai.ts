@@ -17,6 +17,8 @@ import { relation, DIPLO } from "./diplomacy.ts";
 import { proposeSubject } from "./subjects.ts";
 import { personality, PERSONALITIES } from "./claims.ts";
 import { rulerOf } from "./characters.ts";
+import type { Area } from "./techvars.ts";
+import { available, areaOf, canSide, researchSlots } from "./tech.ts";
 /** Quanto o governante empurra para a guerra (personalidade e traços); 1 = neutro. */
 export function rulerWar(e: Economy, country: number) {
   const r = rulerOf(e, country); if (!r) return 1;
@@ -258,12 +260,32 @@ function military(w: World, e: Economy, country: number, rand: () => number) {
 }
 
 /** Uma rodada de decisões do país (chamar uma vez por mês). */
+/** Área que o país prefere pesquisar: personalidade do país e do governante (militar, produção ou social). */
+export function preferredAreas(w: World, e: Economy, country: number): Area[] {
+  const p = personality(w, e, country), r = rulerOf(e, country), score: Record<Area, number> = { "Produção": 1, "Militar": 1, "Social": 1 };
+  if (p === "Expansionista" || p === "Revanchista") score["Militar"] += 1; if (p === "Comercial") score["Produção"] += 1; if (p === "Diplomático") score["Social"] += 1;
+  const rp = r?.personality ?? "";
+  if (["Agressivo", "Expansionista", "Implacável", "Audacioso"].includes(rp)) score["Militar"] += 0.5;
+  if (["Reformista", "Curioso", "Visionário", "Idealista", "Populista"].includes(rp)) score["Social"] += 0.5;
+  if (["Pragmático", "Metódico", "Disciplinado", "Centralizador"].includes(rp)) score["Produção"] += 0.5;
+  return (Object.keys(score) as Area[]).sort((a, b) => score[b] - score[a]);
+}
+/** Pesquisa em paralelo da IA: enche as vagas com a mais barata de cada área livre, na ordem de preferência. */
+function researchSides(w: World, e: Economy, country: number) {
+  const r = e.countries[country - 1].research;
+  for (const area of preferredAreas(w, e, country)) {
+    if (1 + (r.side?.length ?? 0) >= researchSlots(r)) return;
+    const pick = available(r).filter((t) => areaOf(t) === area && !canSide(r, t.name)).sort((a, b) => a.cost - b.cost)[0];
+    if (pick) (r.side ??= []).push(pick.name);
+  }
+}
 export function runAI(w: World, e: Economy, country: number) {
   const c = e.countries[country - 1];
   if (!e.cities.some((k) => k.country === country)) return;
   const rand = mulberry32(w.seed * 31 + country * 7919 + e.week);
   expand(w, e, country, c.research.era);
   invest(w, e, country);
+  researchSides(w, e, country);
   { const r = rulerOf(e, country); legislate(c, r && (r.personality === "Reformista" || r.traits.includes("Reformador")) ? 2 : r?.personality === "Conservador" ? 0.5 : 1); }
   if (rand() < AI.pactChancePerMonth * PERSONALITIES[personality(w, e, country)].pact) { // acordo comercial com o vizinho mais perto que ainda não tem
     const mine = e.cities.filter((k) => k.country === country);

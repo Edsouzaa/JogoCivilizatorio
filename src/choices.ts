@@ -1,10 +1,12 @@
 // Eventos aleatórios com escolha. Saem na simulação (determinísticos: iguais no servidor e em todo navegador).
 // País da IA escolhe na hora; país de jogador fica com o evento pendente: o jogo pausa e ele tem 2 minutos
 // para escolher (no multiplayer o servidor escolhe a 1ª opção se o tempo acabar).
+import type { TechVar } from "./techvars.ts";
 import { mulberry32, type World } from "./world.ts";
 import type { Economy } from "./economy.ts";
 
-export type Effects = { treasury?: number; legitimacy?: number; pop?: number; research?: number; admin?: number; infamy?: number };
+export type Effects = { treasury?: number; legitimacy?: number; pop?: number; research?: number; admin?: number; infamy?: number;
+  vars?: Partial<Record<TechVar, number>>; weeks?: number }; // vars: variáveis de tecnologia por `weeks` semanas (economy.ts soma com as leis)
 /** art = ícone da ilustração do evento (icons.ts). */
 export type ChoiceEvent = { title: string; text: string; art: string; minEra?: number; options: { label: string; fx: Effects }[] };
 
@@ -12,6 +14,22 @@ export const CHOICES = { chanceMonth: 0.04, timeoutMs: 120_000 };
 
 /** Valores de dinheiro/pesquisa são frações (do tesouro e da pesquisa da semana × 10), para valer em qualquer era. */
 export const EVENT_LIST: ChoiceEvent[] = [
+  { title: "Doença no acampamento", art: "skull", text: "Febres se espalham entre os guerreiros acampados.", options: [
+    { label: "Isolar os doentes", fx: { treasury: -0.05, vars: { attritionReduction: 0.1 }, weeks: 26 } },
+    { label: "Seguir como sempre", fx: { vars: { attritionReduction: -0.3, armyRecovery: -0.2 }, weeks: 26 } },
+  ] },
+  { title: "Escola de escribas", art: "book", text: "Um mestre se oferece para ensinar a escrever aos filhos dos chefes.", minEra: 1, options: [
+    { label: "Pagar a escola", fx: { treasury: -0.1, vars: { educationAccess: 0.3, recordKeeping: 0.05 }, weeks: 104 } },
+    { label: "Não é preciso", fx: {} },
+  ] },
+  { title: "Mercadores estrangeiros", art: "ship", text: "Uma caravana pede licença para montar feira permanente.", options: [
+    { label: "Dar a licença", fx: { vars: { marketIntegration: 0.05, importCapacity: 0.15 }, weeks: 52 } },
+    { label: "Cobrar taxa alta", fx: { treasury: 0.08, vars: { importCapacity: -0.1 }, weeks: 52 } },
+  ] },
+  { title: "Bom ano de colheitas", art: "bread", text: "Chuva certa e sol na hora: os campos rendem como nunca.", options: [
+    { label: "Guardar nos celeiros", fx: { vars: { foodPreservation: 0.05, agriculture: 0.05 }, weeks: 52 } },
+    { label: "Vender tudo", fx: { treasury: 0.1 } },
+  ] },
   { title: "Colheita farta", art: "bread", text: "Os celeiros transbordam este ano.", options: [
     { label: "Vender o excedente", fx: { treasury: 0.15 } },
     { label: "Fazer uma grande festa", fx: { legitimacy: 0.05 } },
@@ -50,6 +68,7 @@ export function applyChoice(e: Economy, country: number, ev: ChoiceEvent, option
   c.politics.legitimacy = Math.min(1, Math.max(0, c.politics.legitimacy + (fx.legitimacy ?? 0)));
   c.admin = Math.max(0, (c.admin ?? 0) + (fx.admin ?? 0));
   c.infamy += fx.infamy ?? 0;
+  if (fx.vars) (c.mods ??= []).push({ name: ev.title, vars: fx.vars, until: e.week + (fx.weeks ?? 52) });
   if (fx.research && c.research.researching) c.research.progress.set(c.research.researching, (c.research.progress.get(c.research.researching) ?? 0) + fx.research * c.researchWeek * 10);
   return fx.pop ?? 0; // perda de gente: quem chama aplica no mapa
 }

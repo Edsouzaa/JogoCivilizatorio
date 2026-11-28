@@ -122,6 +122,7 @@ ECON_LAW["Imposto de renda"] = { tax: 0.08 };
 | `research` | pesquisa: × pesquisa da semana × 10 | 0,1–0,5 |
 | `admin` | pontos administrativos (absoluto) | 5–30 |
 | `infamy` | infâmia (absoluto) | 1–10 |
+| `vars` + `weeks` | variáveis de tecnologia (seção 14) por um prazo: `fx: { vars: { importCapacity: 0.15 }, weeks: 52 }` (sem `weeks` = 52) | — |
 
 Outros campos: `art` = ícone (`icons.ts`: bread, speech, skull, church, ship, fort, book, heart, mask, news, people…), `minEra` = era mínima. Chance: `CHOICES.chanceMonth` por mês.
 
@@ -158,6 +159,8 @@ Eventos automáticos (fome, peste, desastres): `src/events.ts`, config `EVENTS`.
 | `culture` | integração cultural **permanente** (minorias pesam menos) | país |
 | `defense` | pontos no dado defendendo na região | batalha |
 | `readiness` | pontos no dado das suas tropas na região | batalha |
+
+Campo `vars`: variáveis de tecnologia (seção 14) no país inteiro, pelo peso da população da região × progresso (ex.: Campanha de alfabetização `vars: { educationAccess: 0.15 }`).
 
 Outros campos: `ramp` (semanas até o efeito cheio), `max` (duração), `perm` (permanente), `group` (exclusão), `req` (requisito). Custo final = base × (1 + Complexidade Social/100); estado ×1,25 (`ADMIN.stateMult`).
 
@@ -309,9 +312,13 @@ Ficam no campo `fx` da tecnologia e são somadas por `tv(pesquisa, chave)` (com 
 
 Equivalências decididas (para não duplicar): `research` (velocidade geral) ≠ `researchCapacity` (pesquisa por acadêmico) ≠ `scientificMethod` (pesquisa base); `plague` (mortes por peste) ≠ `publicHealth` (chance de peste) ≠ `healthcare` (mortes por fome) ≠ `diseaseResistance` (atrito por doença); `control` (controle máximo) ≠ `stateCapacity` (alcance do controle); `unrest` (pontos de agitação) ≠ `publicOrder` (pontos a menos) ≠ `socialStability` (limite da revolução).
 
+### Onde as variáveis se somam
+
+`tv()` soma tecnologias conhecidas + `research.extra`, que a economia recalcula toda semana com leis em vigor (`vars`), incentivos (`vars`, pelo peso da região) e efeitos de eventos ainda no prazo (`country.mods`). A Visão Geral lista os efeitos em vigor.
+
 ### Pesquisa em paralelo (`tech.ts PARALLEL`)
 
-Uma pesquisa por área ao mesmo tempo. Vagas: 1 + Universidades + Academias científicas + Computadores. Os pontos da semana se dividem entre as pesquisas com 10% de perda por pesquisa a mais (`focusLoss`): especializa, não acelera.
+Uma pesquisa por área ao mesmo tempo. Vagas: 1 + Universidades + Academias científicas + Computadores. Os pontos da semana se dividem entre as pesquisas com 10% de perda por pesquisa a mais (`focusLoss`): especializa, não acelera. A IA enche as vagas pela área preferida (`ai.ts preferredAreas`: personalidade do país e do governante).
 
 ## Como adicionar uma variável nova
 
